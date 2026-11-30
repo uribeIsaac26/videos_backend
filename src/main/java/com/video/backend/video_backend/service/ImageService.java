@@ -33,6 +33,7 @@ import java.util.UUID;
 public class ImageService {
     private final ImageRepository imageRepository;
     private final ImageMapper imageMapper;
+    private final ImageAlbumService imageAlbumService;
 
     @Value("${app.media.base-path}")
     private String mediaBasePath;
@@ -67,6 +68,8 @@ public class ImageService {
     @Transactional
     public void deleteImage(Integer id) throws IOException {
         Image image = imageRepository.findById(id).orElseThrow(ImageNotFoundException::new);
+
+        imageAlbumService.quitarImagenDeAlbumes(id);
 
         Path imagePath = Paths.get(mediaBasePath, image.getImagePath());
         Files.deleteIfExists(imagePath);

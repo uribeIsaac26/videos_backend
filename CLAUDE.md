@@ -53,7 +53,7 @@ Standard Spring Boot layered architecture: **Controller → Service → Reposito
 - `controller/` — REST endpoints
 - `service/` — business logic
 - `repository/` — Spring Data JPA interfaces
-- `entity/` — JPA entities (7 tables: `User`, `Video`, `Image`, `Tag`, `VideoTagTemporal`, `VideoDuplicateGroup`, `VideoDuplicateMember`)
+- `entity/` — JPA entities (`User`, `Video`, `Image`, `Tag`, `VideoTagTemporal`, `VideoDuplicateGroup`, `VideoDuplicateMember`, `ImageAlbum`, `ImageAlbumMember`, plus the `Manga*` entities)
 - `dto/` — request/response objects
 - `mapper/` — MapStruct mappers (entity ↔ DTO)
 - `security/` — JWT cookie-based auth (`JwtAuthenticationFilter`, `JwtService`, `SecurityConfig`)
@@ -70,6 +70,8 @@ Standard Spring Boot layered architecture: **Controller → Service → Reposito
 **Multi-tag search** — `GET /api/videos/tag` with multiple tag params uses AND logic (video must have all specified tags).
 
 **Image gallery** — `Image` is a standalone entity (own table, `image_tag` join table) mirroring the `Video` pattern minus streaming/thumbnails/transcoding: `POST /api/images` uploads a single image, `GET /api/images/{id}/image` serves the file directly, `GET /api/images` and `GET /api/images/tag` list/filter with pagination, and tagging reuses the existing `Tag` entity via `ImageTagService`.
+
+**Image albums** — `ImageAlbum` (`image_album`) groups images of one photo session; `ImageAlbumMember` (`image_album_member`, unique `album_id`+`image_id`) holds each image with its `orden` in the sequence. Both use `EstadoAlbum` (`PENDIENTE`, `CONFIRMADO`, `RECHAZADO`). Albums are **created by the clasificador** (`generar_albumes.py`, state `PENDIENTE`) and reviewed via `/api/image-albums` (`ImageAlbumController` → `ImageAlbumService`): `GET` list (`estado` required, `tagId` optional) / detail, and `PATCH` actions `/{id}/confirmar` (also confirms all pending members), `/rechazar`, `/orden` (must list exactly the active members), `/titulo`, `/portada`, `/miembros/{imageId}/aceptar|rechazar|mover` (move only to a non-rejected album of the same tag). Invariants shared with the clasificador: an image has at most one non-`RECHAZADO` membership; `orden` of non-rejected members is contiguous from 0; `RECHAZADO` members are kept (never returned by the API) so the clasificador does not re-propose the image to that album. Deleting an image (`ImageService.deleteImage`) calls `ImageAlbumService.quitarImagenDeAlbumes` first; an album left with no rows is deleted.
 
 ## Security
 
