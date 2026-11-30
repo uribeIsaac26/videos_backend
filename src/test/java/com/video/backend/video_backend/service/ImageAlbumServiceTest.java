@@ -19,6 +19,8 @@ import java.util.Optional;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 @ExtendWith(MockitoExtension.class)
@@ -93,6 +95,40 @@ class ImageAlbumServiceTest {
 
         assertThatThrownBy(() -> service.moverMiembro(1, 100, 2))
                 .isInstanceOf(IllegalArgumentException.class);
+    }
+
+    @Test
+    void quitarImagenBorraEnCascadaYEliminaAlbumesVacios() {
+        // Estado de la BD despues del DELETE de filas: el album 1 conserva 101 y 102 con huecos en el orden,
+        // el album 2 (la imagen solo era su portada y su unica fila) quedo sin filas.
+        ImageAlbum conImagenes = album(1, 10, EstadoAlbum.CONFIRMADO, 101, 102);
+        conImagenes.getMiembros().get(0).setOrden(1);
+        conImagenes.getMiembros().get(1).setOrden(2);
+        ImageAlbum vacio = album(2, 10, EstadoAlbum.PENDIENTE);
+        when(memberRepository.findAlbumIdsByImageId(100)).thenReturn(List.of(1));
+        when(albumRepository.findIdsByPortadaId(100)).thenReturn(List.of(2));
+        when(albumRepository.findById(1)).thenReturn(Optional.of(conImagenes));
+        when(albumRepository.findById(2)).thenReturn(Optional.of(vacio));
+
+        service.quitarImagenDeAlbumes(100);
+
+        verify(memberRepository).deleteByImageId(100);
+        verify(albumRepository).clearPortada(100);
+        verify(albumRepository).delete(vacio);
+        verify(albumRepository, never()).delete(conImagenes);
+        assertThat(conImagenes.getMiembros()).extracting("orden").containsExactly(0, 1);
+        assertThat(conImagenes.getPortada().getId()).isEqualTo(101);
+    }
+
+    @Test
+    void quitarImagenSinAlbumesNoHaceNada() {
+        when(memberRepository.findAlbumIdsByImageId(100)).thenReturn(List.of());
+        when(albumRepository.findIdsByPortadaId(100)).thenReturn(List.of());
+
+        service.quitarImagenDeAlbumes(100);
+
+        verify(memberRepository, never()).deleteByImageId(100);
+        verify(albumRepository, never()).clearPortada(100);
     }
 
     private static ImageAlbum album(int id, int tagId, EstadoAlbum estado, int... imageIds) {

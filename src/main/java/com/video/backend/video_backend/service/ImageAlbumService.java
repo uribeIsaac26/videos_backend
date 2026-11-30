@@ -178,26 +178,34 @@ public class ImageAlbumService {
     }
 
     /**
-     * Se llama antes de borrar una imagen: elimina todas sus membresias (incluidas las rechazadas),
-     * recompacta el orden, reasigna la portada y borra los albumes que quedan sin filas.
+     * Borrado en cascada antes de eliminar una imagen: borra todas sus filas de miembro (cualquier estado,
+     * incluido el album de sueltas) y la quita como portada, con sentencias directas en la BD (no depende del
+     * orden de flush de Hibernate ni de que la portada sea miembro). Luego, en cada album afectado:
+     * sin filas → se elimina; con filas → orden contiguo y portada = primer miembro activo si quedo vacia.
      */
     @Transactional
     public void quitarImagenDeAlbumes(Integer imageId) {
-        List<ImageAlbumMember> membresias = memberRepository.findByImageId(imageId);
-        for (ImageAlbumMember membresia : membresias) {
-            ImageAlbum album = membresia.getAlbum();
-            album.getMiembros().remove(membresia);
-            if (album.getPortada() != null && Objects.equals(album.getPortada().getId(), imageId)) {
-                album.setPortada(null);
-            }
-            if (album.getMiembros().isEmpty()) {
-                albumRepository.delete(album);
-                log.info("Album {} eliminado: se quedo sin imagenes", album.getId());
-            } else {
-                normalizarOrdenYPortada(album);
-                albumRepository.save(album);
-            }
+        Set<Integer> afectados = new HashSet<>(memberRepository.findAlbumIdsByImageId(imageId));
+        afectados.addAll(albumRepository.findIdsByPortadaId(imageId));
+        if (afectados.isEmpty()) {
+            return;
         }
+
+        int filas = memberRepository.deleteByImageId(imageId);
+        albumRepository.clearPortada(imageId);
+        log.info("Imagen {}: {} fila(s) de album borradas, {} album(es) afectados", imageId, filas, afectados.size());
+
+        for (Integer albumId : afectados) {
+            albumRepository.findById(albumId).ifPresent(album -> {
+                if (album.getMiembros().isEmpty()) {
+                    albumRepository.delete(album);
+                    log.info("Album {} eliminado: se quedo sin imagenes", albumId);
+                } else {
+                    normalizarOrdenYPortada(album);
+                }
+            });
+        }
+        albumRepository.flush();
     }
 
     private void normalizarOrdenYPortada(ImageAlbum album) {

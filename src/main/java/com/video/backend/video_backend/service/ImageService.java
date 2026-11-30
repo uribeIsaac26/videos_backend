@@ -68,15 +68,17 @@ public class ImageService {
     @Transactional
     public void deleteImage(Integer id) throws IOException {
         Image image = imageRepository.findById(id).orElseThrow(ImageNotFoundException::new);
+        Path imagePath = Paths.get(mediaBasePath, image.getImagePath());
 
+        // Cascada: filas de albumes y portadas (limpia el contexto de persistencia)
         imageAlbumService.quitarImagenDeAlbumes(id);
 
-        Path imagePath = Paths.get(mediaBasePath, image.getImagePath());
-        Files.deleteIfExists(imagePath);
-
-        log.info("Imagen eliminada");
-
+        // La BD valida el borrado antes de tocar el disco: si falla, el archivo se conserva
         imageRepository.deleteById(id);
+        imageRepository.flush();
+
+        Files.deleteIfExists(imagePath);
+        log.info("Imagen {} eliminada", id);
     }
 
     public ImageModel uploadImage(String title, MultipartFile imageFile) {
