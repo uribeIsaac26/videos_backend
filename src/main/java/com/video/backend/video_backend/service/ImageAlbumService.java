@@ -2,8 +2,10 @@ package com.video.backend.video_backend.service;
 
 import com.video.backend.video_backend.dto.ImageAlbumDetailResponse;
 import com.video.backend.video_backend.dto.ImageAlbumSummaryResponse;
+import com.video.backend.video_backend.entity.Image;
 import com.video.backend.video_backend.entity.ImageAlbum;
 import com.video.backend.video_backend.entity.ImageAlbumMember;
+import com.video.backend.video_backend.entity.Tag;
 import com.video.backend.video_backend.excepcion.ImageAlbumNotFoundException;
 import com.video.backend.video_backend.mapper.ImageAlbumMapper;
 import com.video.backend.video_backend.repository.ImageAlbumMemberRepository;
@@ -146,11 +148,10 @@ public class ImageAlbumService {
         if (destino.getEstado() == EstadoAlbum.RECHAZADO) {
             throw new IllegalArgumentException("No se puede mover una imagen a un album rechazado");
         }
-        if (!Objects.equals(origen.getTag().getId(), destino.getTag().getId())) {
-            throw new IllegalArgumentException("Solo se puede mover la imagen a un album del mismo tag");
-        }
-
         ImageAlbumMember miembroOrigen = buscarMiembroActivo(origen, imageId);
+        if (!Objects.equals(origen.getTag().getId(), destino.getTag().getId())) {
+            cambiarTagDeImagen(miembroOrigen.getImage(), origen.getTag(), destino.getTag());
+        }
         miembroOrigen.setEstado(EstadoAlbum.RECHAZADO);
         miembroOrigen.setOrden(null);
         normalizarOrdenYPortada(origen);
@@ -206,6 +207,20 @@ public class ImageAlbumService {
             });
         }
         albumRepository.flush();
+    }
+
+    /**
+     * Mover entre albumes de distinto tag: la imagen gana el tag del destino y pierde el del origen
+     * (conserva los demas). Se compara por id porque Tag usa equals de todos sus campos.
+     */
+    private void cambiarTagDeImagen(Image image, Tag tagOrigen, Tag tagDestino) {
+        image.getTags().removeIf(t -> Objects.equals(t.getId(), tagOrigen.getId()));
+        boolean yaTieneDestino = image.getTags().stream()
+                .anyMatch(t -> Objects.equals(t.getId(), tagDestino.getId()));
+        if (!yaTieneDestino) {
+            image.getTags().add(tagDestino);
+        }
+        log.info("Imagen {} movida de tag {} a tag {}", image.getId(), tagOrigen.getId(), tagDestino.getId());
     }
 
     private void normalizarOrdenYPortada(ImageAlbum album) {

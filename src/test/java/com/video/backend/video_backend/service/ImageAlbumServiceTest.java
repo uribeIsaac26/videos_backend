@@ -87,14 +87,53 @@ class ImageAlbumServiceTest {
     }
 
     @Test
-    void moverMiembroRechazaAlbumDeOtroTag() {
+    void moverMiembroAOtroTagCambiaLosTagsDeLaImagen() {
+        ImageAlbum origen = album(1, 10, EstadoAlbum.CONFIRMADO, 100, 101);
+        ImageAlbum destino = album(2, 20, EstadoAlbum.CONFIRMADO, 200);
+        Image image = origen.getMiembros().get(0).getImage();
+        image.getTags().add(tag(10));
+        image.getTags().add(tag(30));
+        when(albumRepository.findById(1)).thenReturn(Optional.of(origen));
+        when(albumRepository.findById(2)).thenReturn(Optional.of(destino));
+
+        var detalle = service.moverMiembro(1, 100, 2);
+
+        assertThat(detalle.miembros()).extracting("imageId").containsExactly(200, 100);
+        assertThat(image.getTags()).extracting("id").containsExactlyInAnyOrder(20, 30);
+        assertThat(origen.getMiembros().get(0).getEstado()).isEqualTo(EstadoAlbum.RECHAZADO);
+    }
+
+    @Test
+    void moverMiembroMismoTagNoCambiaLosTags() {
+        ImageAlbum origen = album(1, 10, EstadoAlbum.CONFIRMADO, 100, 101);
+        ImageAlbum destino = album(2, 10, EstadoAlbum.CONFIRMADO, 200);
+        Image image = origen.getMiembros().get(0).getImage();
+        image.getTags().add(tag(10));
+        image.getTags().add(tag(30));
+        when(albumRepository.findById(1)).thenReturn(Optional.of(origen));
+        when(albumRepository.findById(2)).thenReturn(Optional.of(destino));
+
+        service.moverMiembro(1, 100, 2);
+
+        assertThat(image.getTags()).extracting("id").containsExactlyInAnyOrder(10, 30);
+    }
+
+    @Test
+    void moverMiembroRechazaDestinoRechazado() {
         ImageAlbum origen = album(1, 10, EstadoAlbum.PENDIENTE, 100, 101);
-        ImageAlbum destino = album(2, 20, EstadoAlbum.PENDIENTE, 200);
+        ImageAlbum destino = album(2, 20, EstadoAlbum.RECHAZADO, 200);
         when(albumRepository.findById(1)).thenReturn(Optional.of(origen));
         when(albumRepository.findById(2)).thenReturn(Optional.of(destino));
 
         assertThatThrownBy(() -> service.moverMiembro(1, 100, 2))
                 .isInstanceOf(IllegalArgumentException.class);
+    }
+
+    private static Tag tag(int id) {
+        Tag tag = new Tag();
+        tag.setId(id);
+        tag.setName("tag-" + id);
+        return tag;
     }
 
     @Test
