@@ -63,7 +63,7 @@ Standard Spring Boot layered architecture: **Controller → Service → Reposito
 
 **Video streaming** — `VideoService.findVideoById()` supports HTTP Range requests, streaming in 1 MB chunks. FFmpeg is used to auto-generate thumbnails from the 2-second mark when none is provided.
 
-**Tag system** — Two layers: permanent tags (`Tag`/`VideoTag` many-to-many) and `VideoTagTemporal` which holds AI-suggested tags pending user confirmation. `VideoTagTemporalController` exposes the pending queue.
+**Tag system** — Two layers: permanent tags (`Tag`/`VideoTag` many-to-many) and `VideoTagTemporal` which holds AI-suggested tags pending user confirmation. `VideoTagTemporalController` exposes the pending queue (`GET /api/video-tag-temporal/pending`, paginated; optional `beforeId` returns only pending rows with `id < beforeId`, used by the player to continue after the last seen suggestion even when confirmed ones left the queue).
 
 **Duplicate detection** — `VideoDuplicateGroup` and `VideoDuplicateMember` track groups of similar videos with a similarity score. Members have an `Accion` enum state: `PENDIENTE`, `ES_DUPLICADO`, `NO_ES_DUPLICADO`.
 

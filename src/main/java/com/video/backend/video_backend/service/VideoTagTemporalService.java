@@ -19,8 +19,13 @@ public class VideoTagTemporalService {
     private final VideoTagTemporalRepository repository;
     private final VideoTagTemporalMapper mapper;
 
-    public Page<VideoTagTemporalResponse> findAllByConfirmFalse(Pageable pageable){
-        return repository.findByConfirmFalse(pageable).map(mapper::toDto);
+    // beforeId (opcional): solo pendientes con id menor, para seguir despues del ultimo visto
+    // aunque se hayan confirmado sugerencias (las paginas por numero se corren)
+    public Page<VideoTagTemporalResponse> findAllByConfirmFalse(Integer beforeId, Pageable pageable){
+        Page<VideoTagTemporal> page = beforeId == null
+                ? repository.findByConfirmFalse(pageable)
+                : repository.findByConfirmFalseAndIdLessThan(beforeId, pageable);
+        return page.map(mapper::toDto);
     }
 
     public void updateVideoTemporalToConfirm(Integer idVideo){

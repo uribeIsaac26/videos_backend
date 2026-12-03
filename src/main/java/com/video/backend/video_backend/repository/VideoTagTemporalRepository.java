@@ -10,5 +10,7 @@ import org.springframework.stereotype.Repository;
 public interface VideoTagTemporalRepository extends JpaRepository<VideoTagTemporal, Integer> {
     Page<VideoTagTemporal> findByConfirmFalse(Pageable pageable);
 
+    Page<VideoTagTemporal> findByConfirmFalseAndIdLessThan(Integer id, Pageable pageable);
+
     VideoTagTemporal findByVideoId(Integer id);
 }
